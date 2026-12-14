@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "com.example.cayime"
-    compileSdk = 37
+    compileSdk = 34
 
     defaultConfig {
         applicationId = "com.example.cayime"
         minSdk = 24
-        targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.7"
+        targetSdk = 34
+        versionCode = 3
+        versionName = "1.1.0"
 
         externalNativeBuild {
             cmake {
