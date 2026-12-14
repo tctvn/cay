@@ -6,6 +6,12 @@
 
 namespace CayIME {
 
+static volatile bool g_lastInputBlockedByUIPI = false;
+
+bool InputInjector::WasLastInputBlockedByUIPI() {
+    return g_lastInputBlockedByUIPI;
+}
+
 // ---------------------------------------------------------------------------
 // Internal helper – điền INPUT cho cặp keydown/keyup Unicode.
 // ---------------------------------------------------------------------------
@@ -73,7 +79,12 @@ void InputInjector::ReplaceText(int backspaceCount, const wchar_t* newText, int 
 
     // 4. PURE ATOMIC INJECTION (Gửi tất cả trong 1 tick)
     if (idx > 0) {
-        SendInput((UINT)idx, inputs, sizeof(INPUT));
+        UINT sent = SendInput((UINT)idx, inputs, sizeof(INPUT));
+        if (sent == 0 && GetLastError() == ERROR_ACCESS_DENIED) {
+            g_lastInputBlockedByUIPI = true;
+        } else {
+            g_lastInputBlockedByUIPI = false;
+        }
     }
 }
 

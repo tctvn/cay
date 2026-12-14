@@ -58,7 +58,7 @@ try {
 Write-Host "`n[2/3] Cau hinh start up tu dong (Registry)..." -ForegroundColor Yellow
 # Dang ky Cay start up khi dang nhap Windows
 $runKey = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
-Set-ItemProperty -Path $runKey -Name "Cay" -Value $exePath
+Set-ItemProperty -Path $runKey -Name "Cay" -Value "`"$exePath`""
 
 # Dat FirstLaunch = 1 de tra trinh khong hien popup
 $cayConfigKey = "HKCU:\SOFTWARE\CayIME"

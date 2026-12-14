@@ -27,6 +27,15 @@ InputHookManager::~InputHookManager() {
     if (s_instance == this) s_instance = nullptr;
 }
 
+bool InputHookManager::ReinstallHooks() {
+    if (_kbHook)    { UnhookWindowsHookEx(_kbHook);    _kbHook    = nullptr; }
+    if (_mouseHook) { UnhookWindowsHookEx(_mouseHook); _mouseHook = nullptr; }
+    _keyState[0] = _keyState[1] = _keyState[2] = _keyState[3] = 0;
+    _kbHook    = SetWindowsHookExW(WH_KEYBOARD_LL, KbProc,    nullptr, 0);
+    _mouseHook = SetWindowsHookExW(WH_MOUSE_LL,    MouseProc, nullptr, 0);
+    return (_kbHook != nullptr);
+}
+
 // ---------------------------------------------------------------------------
 // 256-bit bitmask helpers - Helper bitmask 256-bit
 // ---------------------------------------------------------------------------

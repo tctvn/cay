@@ -1,4 +1,4 @@
-﻿/*------------------------------------------------------------------------------
+/*------------------------------------------------------------------------------
 UniKey - Vietnamese Keyboard for Windows
 Copyright (C) 1998-2002 Pham Kim Long
 Contact: longp@cslab.felk.cvut.cz
@@ -60,6 +60,13 @@ public:
 	DWORD m_useUnicodeClipboard;
 	DWORD m_alwaysMacro; // enable macro even Vietnamese keyboard is off
 	DWORD m_useIME;
+
+	// Custom hotkey settings
+	DWORD m_customCtrl;
+	DWORD m_customShift;
+	DWORD m_customAlt;
+	DWORD m_customWin;
+	DWORD m_customVK;
 
 	//values not stored in registry, for processing only
 	DWORD m_oldTable; 

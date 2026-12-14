@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
 # GitHub: https://github.com/tctvn/cay
-# Len cau cai dat: irm https://raw.githubusercontent.com/tctvn/cay/cayy/scripts/install-windows-full.ps1 | iex
+# Len cau cai dat: irm https://raw.githubusercontent.com/tctvn/cay/main/scripts/install-windows-full.ps1 | iex
 
 # CayIME (Ban Full) - Trinh cai dat tu dong cho Windows
 # Script nay tai ve cayy.exe tu GitHub, cai dat vao $env:LOCALAPPDATA\CayIME va cau hinh start up.
@@ -67,7 +67,7 @@ try {
 Write-Host "`n[2/3] Cau hinh start up tu dong (Registry)..." -ForegroundColor Yellow
 # Dang ky Cay start up khi dang nhap Windows
 $runKey = "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
-Set-ItemProperty -Path $runKey -Name "Cay" -Value $exePath
+Set-ItemProperty -Path $runKey -Name "Cay" -Value "`"$exePath`""
 
 # Dat FirstLaunch = 1 de tra trinh khong hien popup
 $cayConfigKey = "HKCU:\SOFTWARE\CayIME"

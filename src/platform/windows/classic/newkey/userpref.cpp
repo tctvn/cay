@@ -55,6 +55,12 @@ void CUserPref::setDefault(const CUserPref *pCopy)
 	m_useIME = 0;
 	m_useUnicodeClipboard = 0;
 
+	m_customCtrl = 1;
+	m_customShift = 0;
+	m_customAlt = 0;
+	m_customWin = 0;
+	m_customVK = VK_SPACE;
+
 	m_toLower = 0;
 	m_toUpper = 0;
 	m_removeTone = 0;
@@ -97,6 +103,12 @@ int CUserPref::setValue()
 	RegSetValueEx(key, _TEXT("UseUnicodeClipboard"), 0, REG_DWORD, (LPBYTE)&m_useUnicodeClipboard, sizeof(DWORD));
 	RegSetValueEx(key, _TEXT("AlwaysMacro"), 0, REG_DWORD, (LPBYTE)&m_alwaysMacro, sizeof(DWORD));
 	RegSetValueEx(key, _TEXT("UseIME"), 0, REG_DWORD, (LPBYTE)&m_useIME, sizeof(DWORD));
+
+	RegSetValueEx(key, _TEXT("CustomCtrl"), 0, REG_DWORD, (LPBYTE)&m_customCtrl, sizeof(DWORD));
+	RegSetValueEx(key, _TEXT("CustomShift"), 0, REG_DWORD, (LPBYTE)&m_customShift, sizeof(DWORD));
+	RegSetValueEx(key, _TEXT("CustomAlt"), 0, REG_DWORD, (LPBYTE)&m_customAlt, sizeof(DWORD));
+	RegSetValueEx(key, _TEXT("CustomWin"), 0, REG_DWORD, (LPBYTE)&m_customWin, sizeof(DWORD));
+	RegSetValueEx(key, _TEXT("CustomVK"), 0, REG_DWORD, (LPBYTE)&m_customVK, sizeof(DWORD));
 
 	RegCloseKey(key);
 	enableAutoStart(m_autoStart);
@@ -168,6 +180,18 @@ int CUserPref::getValue()
 	err = err || (ERROR_SUCCESS != 
 					RegQueryValueEx(key, _TEXT("UseIME"),0,&valType,(LPBYTE)&m_useIME, &nbytes));
 
+	nbytes = sizeof(DWORD);
+	if (ERROR_SUCCESS == RegQueryValueEx(key, _TEXT("CustomCtrl"), 0, &valType, (LPBYTE)&m_customCtrl, &nbytes)) {
+		nbytes = sizeof(DWORD);
+		RegQueryValueEx(key, _TEXT("CustomShift"), 0, &valType, (LPBYTE)&m_customShift, &nbytes);
+		nbytes = sizeof(DWORD);
+		RegQueryValueEx(key, _TEXT("CustomAlt"), 0, &valType, (LPBYTE)&m_customAlt, &nbytes);
+		nbytes = sizeof(DWORD);
+		RegQueryValueEx(key, _TEXT("CustomWin"), 0, &valType, (LPBYTE)&m_customWin, &nbytes);
+		nbytes = sizeof(DWORD);
+		RegQueryValueEx(key, _TEXT("CustomVK"), 0, &valType, (LPBYTE)&m_customVK, &nbytes);
+	}
+
 	if (err)
 		setDefault();
 	RegCloseKey(key);
@@ -176,7 +200,7 @@ int CUserPref::getValue()
 	// check for valid values from registry
 	if (m_codeTable >= TOTAL_CHARSET || m_codeTable < 0)
 		m_codeTable = 0;
-	if (m_switchKey >= 2 || m_switchKey < 0)
+	if (m_switchKey >= 3 || m_switchKey < 0)
 		m_switchKey = 0;
 	if (m_otherCharset < POPULAR_CHARSETS || m_otherCharset >= TOTAL_CHARSET)
 		m_otherCharset = POPULAR_CHARSETS;
@@ -195,31 +219,18 @@ int CUserPref::getValue()
 
 
 //---------------------------------------------
+//---------------------------------------------
 int enableAutoStart(int enabled)
 {
 	long res;
-	HKEY key, hRoot;
+	HKEY key;
 	DWORD state;
-	TCHAR path[_MAX_PATH];
+	TCHAR rawPath[_MAX_PATH];
+	TCHAR quotedPath[_MAX_PATH + 4];
 	int ok;
-	OSVERSIONINFO version;
-	version.dwOSVersionInfoSize = sizeof(OSVERSIONINFO);
-	GetVersionEx(&version);
-	if (version.dwPlatformId == VER_PLATFORM_WIN32_NT)
-		hRoot = HKEY_CURRENT_USER;
-	else
-		hRoot = HKEY_LOCAL_MACHINE;
 
-/*
-	res = RegOpenKeyEx(
-				hRoot, 
-				_T("Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
-				0, // option, not used
-				KEY_SET_VALUE | KEY_QUERY_VALUE, // allow setting values
-				&key);
-*/
 	res = RegCreateKeyEx(
-				hRoot,
+				HKEY_CURRENT_USER,
 				_T("Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
 				0,
 				NULL,
@@ -229,12 +240,13 @@ int enableAutoStart(int enabled)
 				&key,          // receives opened handle
 				&state);
 
-	if (res!=ERROR_SUCCESS)
+	if (res != ERROR_SUCCESS)
 		return 0;
 
 	if (enabled) {
-		GetModuleFileName(NULL, path, sizeof(path)/sizeof(TCHAR));
-		res = RegSetValueEx(key, STARTUP_REG_VALUENAME, 0, REG_SZ, (LPBYTE)path, (_tcsclen(path)+1)*sizeof(TCHAR));
+		GetModuleFileName(NULL, rawPath, sizeof(rawPath)/sizeof(TCHAR));
+		_stprintf_s(quotedPath, _T("\"%s\""), rawPath);
+		res = RegSetValueEx(key, STARTUP_REG_VALUENAME, 0, REG_SZ, (LPBYTE)quotedPath, (_tcsclen(quotedPath)+1)*sizeof(TCHAR));
 		ok = (res == ERROR_SUCCESS);
 	}
 	else {
@@ -251,21 +263,14 @@ int enableAutoStart(int enabled)
 int isAutoStartEnabled()
 {
 	long res;
-	HKEY key, hRoot;
-	OSVERSIONINFO version;
-	version.dwOSVersionInfoSize = sizeof(OSVERSIONINFO);
-	GetVersionEx(&version);
-	if (version.dwPlatformId == VER_PLATFORM_WIN32_NT)
-		hRoot = HKEY_CURRENT_USER;
-	else
-		hRoot = HKEY_LOCAL_MACHINE;
+	HKEY key;
 	res = RegOpenKeyEx(
-				hRoot, 
+				HKEY_CURRENT_USER, 
 				_T("Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
 				0, // option, not used
-				KEY_SET_VALUE | KEY_QUERY_VALUE, // allow setting values
+				KEY_QUERY_VALUE, // allow reading values
 				&key);
-	if (res!=ERROR_SUCCESS)
+	if (res != ERROR_SUCCESS)
 		return 0;
 	res = RegQueryValueEx(key, STARTUP_REG_VALUENAME, 0, NULL, NULL, NULL);
 	RegCloseKey(key);

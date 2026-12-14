@@ -23,7 +23,7 @@ private:
     fcitx::InputContext* current_ic_;
     std::wstring current_preedit_;
     
-    bool forcePreedit_ = false;
+    bool forcePreedit_ = true;
     fcitx::SimpleAction forcePreeditAction_;
 
     // Helper to convert fcitx::Key to Cay::KeyEvent

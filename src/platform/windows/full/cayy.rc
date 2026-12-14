@@ -2,6 +2,8 @@
 #include <windows.h>
 #include "resource.h"
 
+1 RT_MANIFEST "../shared/cay.manifest"
+
 // Set default font to MS Shell Dlg for proper UI scaling
 IDD_SETTINGS_DIALOG DIALOGEX 0, 0, 300, 160
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU

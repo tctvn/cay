@@ -145,6 +145,7 @@ void DeleteStatusIcon() {
 
 void SwitchMode() {
 	GetSharedMem()->vietKey = !GetSharedMem()->vietKey;
+	UserPref.m_vietnamese = GetSharedMem()->vietKey;
 	ModifyStatusIcon();
 }
 
@@ -156,6 +157,65 @@ void SetInputMethod(int method, DWORD *DT) {
 }
 void SetKeyMode(WORD mode, int inMethod, CodeInfo *pTable) {}
 void SetSwitchKey(int swKey) { GetSharedMem()->switchKey = swKey; }
+
+static bool g_capturingHotkey = false;
+static HWND g_hCaptureNotifyWnd = NULL;
+
+struct CustomHotkeyConfig {
+    bool ctrl = true;
+    bool shift = false;
+    bool alt = false;
+    bool win = false;
+    DWORD vkCode = VK_SPACE;
+} g_customHotkey;
+
+void SetCustomHotkey(bool ctrl, bool shift, bool alt, bool win, DWORD vk) {
+    g_customHotkey.ctrl = ctrl;
+    g_customHotkey.shift = shift;
+    g_customHotkey.alt = alt;
+    g_customHotkey.win = win;
+    g_customHotkey.vkCode = vk;
+}
+
+void StartCaptureHotkey(HWND hNotifyWnd) {
+    g_capturingHotkey = true;
+    g_hCaptureNotifyWnd = hNotifyWnd;
+}
+
+void StopCaptureHotkey() {
+    g_capturingHotkey = false;
+    g_hCaptureNotifyWnd = NULL;
+}
+
+bool IsCapturingHotkey() {
+    return g_capturingHotkey;
+}
+
+void GetCustomHotkeyName(bool ctrl, bool shift, bool alt, bool win, DWORD vkCode, wchar_t* outBuf, int maxLen) {
+    if (!outBuf || maxLen <= 0) return;
+    std::wstring s;
+    if (ctrl) s += L"Ctrl + ";
+    if (shift) s += L"Shift + ";
+    if (alt) s += L"Alt + ";
+    if (win) s += L"Win + ";
+    if (vkCode != 0 && vkCode != VK_CONTROL && vkCode != VK_LCONTROL && vkCode != VK_RCONTROL &&
+        vkCode != VK_SHIFT && vkCode != VK_LSHIFT && vkCode != VK_RSHIFT &&
+        vkCode != VK_MENU && vkCode != VK_LMENU && vkCode != VK_RMENU &&
+        vkCode != VK_LWIN && vkCode != VK_RWIN) {
+        wchar_t name[64];
+        if (GetKeyNameTextW(MapVirtualKeyW(vkCode, MAPVK_VK_TO_VSC) << 16, name, 64) > 0) {
+            s += name;
+        } else {
+            s += L"Key(" + std::to_wstring(vkCode) + L")";
+        }
+    } else {
+        if (!s.empty()) {
+            s.pop_back(); s.pop_back(); s.pop_back();
+        }
+    }
+    if (s.empty()) s = L"Tuỳ chỉnh";
+    wcsncpy_s(outBuf, maxLen, s.c_str(), _TRUNCATE);
+}
 
 Cay::KeyCode MapVKToKeyCode(DWORD vk) {
     if (vk >= 'A' && vk <= 'Z') return (Cay::KeyCode)vk;
@@ -178,6 +238,8 @@ Cay::KeyCode MapVKToKeyCode(DWORD vk) {
     }
 }
 
+static bool s_pendingCtrlShiftToggle = false;
+
 void OnKeyDownHook(CayIME::InputHookManager* sender, CayIME::HookKeyEventArgs& e) {
     if (e.extraInfo == CayIME::InputInjector::MAGIC_EXTRA_INFO) return;
 
@@ -186,23 +248,69 @@ void OnKeyDownHook(CayIME::InputHookManager* sender, CayIME::HookKeyEventArgs& e
     bool isWinPressed  = (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0 || (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0;
     bool isShiftPressed = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
-	// Switch Key Logic
+    // Capture Hotkey Mode
+    if (g_capturingHotkey) {
+        if (e.keyCode != VK_CONTROL && e.keyCode != VK_LCONTROL && e.keyCode != VK_RCONTROL &&
+            e.keyCode != VK_SHIFT && e.keyCode != VK_LSHIFT && e.keyCode != VK_RSHIFT &&
+            e.keyCode != VK_MENU && e.keyCode != VK_LMENU && e.keyCode != VK_RMENU &&
+            e.keyCode != VK_LWIN && e.keyCode != VK_RWIN) {
+
+            g_customHotkey.ctrl  = isCtrlPressed;
+            g_customHotkey.shift = isShiftPressed;
+            g_customHotkey.alt   = isAltPressed;
+            g_customHotkey.win   = isWinPressed;
+            g_customHotkey.vkCode = e.keyCode;
+
+            UserPref.m_customCtrl  = isCtrlPressed ? 1 : 0;
+            UserPref.m_customShift = isShiftPressed ? 1 : 0;
+            UserPref.m_customAlt   = isAltPressed ? 1 : 0;
+            UserPref.m_customWin   = isWinPressed ? 1 : 0;
+            UserPref.m_customVK    = e.keyCode;
+            UserPref.m_switchKey   = 2;
+            UserPref.m_changes    |= PREF_CHANGE_SWITCHKEY;
+            UserPref.setValue();
+
+            g_capturingHotkey = false;
+            if (g_hCaptureNotifyWnd) {
+                PostMessage(g_hCaptureNotifyWnd, WM_HOOK_CAPTURE_HOTKEY_DONE, 0, 0);
+                g_hCaptureNotifyWnd = NULL;
+            }
+            e.handled = true;
+            return;
+        }
+    }
+
+    // Switch Key Logic
     int switchKey = GetSharedMem()->switchKey;
     if (switchKey == 0) { // CTRL+SHIFT
         bool isShiftVk = (e.keyCode == VK_SHIFT || e.keyCode == VK_LSHIFT || e.keyCode == VK_RSHIFT);
-        bool isCtrlVk = (e.keyCode == VK_CONTROL || e.keyCode == VK_LCONTROL || e.keyCode == VK_RCONTROL);
+        bool isCtrlVk  = (e.keyCode == VK_CONTROL || e.keyCode == VK_LCONTROL || e.keyCode == VK_RCONTROL);
 
         if ((isShiftVk && isCtrlPressed && !isAltPressed && !isWinPressed) ||
             (isCtrlVk && isShiftPressed && !isAltPressed && !isWinPressed)) {
-            SwitchMode();
+            s_pendingCtrlShiftToggle = true;
             g_engine.ResetFull();
         }
     } else if (switchKey == 1) { // ALT+Z
-        if (e.keyCode == 'Z' && isAltPressed && !isCtrlPressed && !isShiftPressed && !isWinPressed) {
+        if ((e.keyCode == 'Z' || e.keyCode == 'z') && isAltPressed && !isCtrlPressed && !isWinPressed) {
             SwitchMode();
             g_engine.ResetFull();
             e.handled = true;
             return;
+        }
+    } else if (switchKey == 2) { // Custom Hotkey
+        bool matchCtrl  = (g_customHotkey.ctrl == isCtrlPressed);
+        bool matchShift = (g_customHotkey.shift == isShiftPressed);
+        bool matchAlt   = (g_customHotkey.alt == isAltPressed);
+        bool matchWin   = (g_customHotkey.win == isWinPressed);
+
+        if (g_customHotkey.vkCode != 0) {
+            if (matchCtrl && matchShift && matchAlt && matchWin && e.keyCode == g_customHotkey.vkCode) {
+                SwitchMode();
+                g_engine.ResetFull();
+                e.handled = true;
+                return;
+            }
         }
     }
 
@@ -223,6 +331,72 @@ void OnKeyDownHook(CayIME::InputHookManager* sender, CayIME::HookKeyEventArgs& e
 
 void OnKeyUpHook(CayIME::InputHookManager* sender, CayIME::HookKeyEventArgs& e) {
     if (e.extraInfo == CayIME::InputInjector::MAGIC_EXTRA_INFO) return;
+
+    bool isCtrlPressed = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    bool isAltPressed  = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+    bool isWinPressed  = (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0 || (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0;
+    bool isShiftPressed = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+
+    // Capture Hotkey Mode for modifier-only keys
+    if (g_capturingHotkey) {
+        bool wasCtrl  = (e.keyCode == VK_CONTROL || e.keyCode == VK_LCONTROL || e.keyCode == VK_RCONTROL);
+        bool wasShift = (e.keyCode == VK_SHIFT || e.keyCode == VK_LSHIFT || e.keyCode == VK_RSHIFT);
+        bool wasAlt   = (e.keyCode == VK_MENU || e.keyCode == VK_LMENU || e.keyCode == VK_RMENU);
+        bool wasWin   = (e.keyCode == VK_LWIN || e.keyCode == VK_RWIN);
+
+        if (wasCtrl || wasShift || wasAlt || wasWin) {
+            g_customHotkey.ctrl  = isCtrlPressed || wasCtrl;
+            g_customHotkey.shift = isShiftPressed || wasShift;
+            g_customHotkey.alt   = isAltPressed || wasAlt;
+            g_customHotkey.win   = isWinPressed || wasWin;
+            g_customHotkey.vkCode = 0;
+
+            if (g_customHotkey.ctrl || g_customHotkey.shift || g_customHotkey.alt || g_customHotkey.win) {
+                UserPref.m_customCtrl  = g_customHotkey.ctrl ? 1 : 0;
+                UserPref.m_customShift = g_customHotkey.shift ? 1 : 0;
+                UserPref.m_customAlt   = g_customHotkey.alt ? 1 : 0;
+                UserPref.m_customWin   = g_customHotkey.win ? 1 : 0;
+                UserPref.m_customVK    = 0;
+                UserPref.m_switchKey   = 2;
+                UserPref.m_changes    |= PREF_CHANGE_SWITCHKEY;
+                UserPref.setValue();
+
+                g_capturingHotkey = false;
+                if (g_hCaptureNotifyWnd) {
+                    PostMessage(g_hCaptureNotifyWnd, WM_HOOK_CAPTURE_HOTKEY_DONE, 0, 0);
+                    g_hCaptureNotifyWnd = NULL;
+                }
+            }
+            e.handled = true;
+            return;
+        }
+    }
+
+    int switchKey = GetSharedMem()->switchKey;
+    if (switchKey == 0 && s_pendingCtrlShiftToggle) {
+        bool isModifierRelease = (e.keyCode == VK_SHIFT || e.keyCode == VK_LSHIFT || e.keyCode == VK_RSHIFT ||
+                                  e.keyCode == VK_CONTROL || e.keyCode == VK_LCONTROL || e.keyCode == VK_RCONTROL);
+        if (isModifierRelease) {
+            s_pendingCtrlShiftToggle = false;
+            SwitchMode();
+            g_engine.ResetFull();
+            return;
+        }
+    } else if (switchKey == 2 && g_customHotkey.vkCode == 0) {
+        bool wasCtrl  = (e.keyCode == VK_CONTROL || e.keyCode == VK_LCONTROL || e.keyCode == VK_RCONTROL);
+        bool wasShift = (e.keyCode == VK_SHIFT || e.keyCode == VK_LSHIFT || e.keyCode == VK_RSHIFT);
+        bool wasAlt   = (e.keyCode == VK_MENU || e.keyCode == VK_LMENU || e.keyCode == VK_RMENU);
+        bool wasWin   = (e.keyCode == VK_LWIN || e.keyCode == VK_RWIN);
+
+        if ((wasCtrl && g_customHotkey.ctrl && isShiftPressed == g_customHotkey.shift && isAltPressed == g_customHotkey.alt && isWinPressed == g_customHotkey.win) ||
+            (wasShift && g_customHotkey.shift && isCtrlPressed == g_customHotkey.ctrl && isAltPressed == g_customHotkey.alt && isWinPressed == g_customHotkey.win) ||
+            (wasAlt && g_customHotkey.alt && isCtrlPressed == g_customHotkey.ctrl && isShiftPressed == g_customHotkey.shift && isWinPressed == g_customHotkey.win) ||
+            (wasWin && g_customHotkey.win && isCtrlPressed == g_customHotkey.ctrl && isShiftPressed == g_customHotkey.shift && isAltPressed == g_customHotkey.alt)) {
+            SwitchMode();
+            g_engine.ResetFull();
+            return;
+        }
+    }
 
     if (!GetSharedMem()->vietKey) return;
     Cay::KeyEvent ce;
@@ -253,6 +427,7 @@ BOOL initDLL(HWND hWnd)
 	pSharedMem->inMethod = UserPref.m_inMethod;
 	g_engine.inputMethod = (Cay::InputMethod)UserPref.m_inMethod;
 	g_engine.OnMacroLookup = CayMacroLookup;
+	SetCustomHotkey(UserPref.m_customCtrl, UserPref.m_customShift, UserPref.m_customAlt, UserPref.m_customWin, UserPref.m_customVK);
 
 	// Start Cay engine hooks
 	g_hookManager = new CayIME::InputHookManager();

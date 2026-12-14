@@ -103,6 +103,7 @@ void PicoReaderThread() {
             if (inReport[1] == 0xAA) {
                 int backspaceCount = inReport[2];
                 int newTextLen = inReport[3];
+                if (newTextLen > 31) newTextLen = 31; // Prevent stack buffer overflow
                 
                 wchar_t newText[32] = {0};
                 memcpy(newText, &inReport[4], newTextLen * sizeof(wchar_t));
@@ -176,7 +177,8 @@ void PicoConnectorThread() {
             }
         }
         }
-        std::this_thread::sleep_for(std::chrono::seconds(1));
+        // Adaptive backoff: poll less aggressively when disconnected to save battery on Win11 26H2
+        std::this_thread::sleep_for(std::chrono::seconds(g_hPicoDevice == INVALID_HANDLE_VALUE ? 3 : 5));
     }
 }
 std::map<DWORD, bool> g_keyState;

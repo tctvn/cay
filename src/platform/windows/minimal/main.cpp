@@ -6,13 +6,13 @@
 #include "CayEngine.h"
 #include "KeyboardHookManager.h"
 #include "InputInjector.h"
+#include "Win11Helper.h"
 
 #pragma comment(linker, "/NODEFAULTLIB")
 #pragma comment(linker, "/ENTRY:wWinMainCRTStartup")
 #pragma comment(linker, "/OPT:REF")
 #pragma comment(linker, "/OPT:ICF")
 #pragma comment(linker, "/MERGE:.rdata=.text")
-#pragma comment(linker, "/MERGE:.pdata=.text")
 #pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "shell32.lib")
@@ -34,49 +34,14 @@ bool g_enabled = true;
 HICON g_iconOn = nullptr;
 HICON g_iconOff = nullptr;
 bool g_pendingToggle = false;
+UINT g_wmTaskbarCreated = 0;
 
-HICON CreateTrayIcon(COLORREF color) {
-    int width = GetSystemMetrics(SM_CXSMICON);
-    int height = GetSystemMetrics(SM_CYSMICON);
-    
-    HDC hdc = GetDC(nullptr);
-    HDC hMemDC = CreateCompatibleDC(hdc);
-    HBITMAP hBitmap = CreateCompatibleBitmap(hdc, width, height);
-    
-    HBITMAP hOldBitmap = (HBITMAP)SelectObject(hMemDC, hBitmap);
-    
-    RECT rect = { 0, 0, width, height };
-    HBRUSH hBrush = CreateSolidBrush(color);
-    FillRect(hMemDC, &rect, hBrush);
-    DeleteObject(hBrush);
-    
-    SetTextColor(hMemDC, RGB(255, 255, 255));
-    SetBkMode(hMemDC, TRANSPARENT);
-    HFONT hFont = CreateFontW(-MulDiv(10, GetDeviceCaps(hdc, LOGPIXELSY), 72), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_OUTLINE_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, VARIABLE_PITCH, L"Arial");
-    HFONT hOldFont = (HFONT)SelectObject(hMemDC, hFont);
-    DrawTextW(hMemDC, L"V", -1, &rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    
-    SelectObject(hMemDC, hOldFont);
-    DeleteObject(hFont);
-    SelectObject(hMemDC, hOldBitmap);
-    DeleteDC(hMemDC);
-    ReleaseDC(nullptr, hdc);
-    
-    // Tạo mask monochrome (tất cả 0s / đen nghĩa là bitmap màu opaque)
-    BYTE maskBits[256] = {0};
-    HBITMAP hMask = CreateBitmap(width, height, 1, 1, maskBits);
-    
-    ICONINFO ii = { 0 };
-    ii.fIcon = TRUE;
-    ii.hbmMask = hMask;
-    ii.hbmColor = hBitmap;
-    
-    HICON hIcon = CreateIconIndirect(&ii);
-    
-    DeleteObject(hMask);
-    DeleteObject(hBitmap);
-    
-    return hIcon;
+void RefreshTrayIcons() {
+    if (g_iconOn)  DestroyIcon(g_iconOn);
+    if (g_iconOff) DestroyIcon(g_iconOff);
+    bool lightTaskbar = CayIME::Win11::IsSystemLightTheme();
+    g_iconOn  = CayIME::Win11::CreateDpiAwareTrayIcon(RGB(220, 38, 38), L"V");
+    g_iconOff = CayIME::Win11::CreateDpiAwareTrayIcon(lightTaskbar ? RGB(100, 100, 100) : RGB(128, 128, 128), L"E");
 }
 
 bool IsAutoStart() {
@@ -129,12 +94,23 @@ void ShowContextMenu(POINT pt) {
     AppendMenuW(hMenu, MF_STRING, IDM_EXIT, L"Tho\x00E1t");
 
     SetForegroundWindow(g_hWnd);
-    TrackPopupMenu(hMenu, TPM_BOTTOMALIGN | TPM_LEFTALIGN, pt.x, pt.y, 0, g_hWnd, nullptr);
+    UINT alignFlags = CayIME::Win11::GetTrayMenuAlignFlags(pt);
+    TrackPopupMenu(hMenu, alignFlags, pt.x, pt.y, 0, g_hWnd, nullptr);
+    PostMessageW(g_hWnd, WM_NULL, 0, 0);
     DestroyMenu(hMenu);
 }
 
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (g_wmTaskbarCreated != 0 && message == g_wmTaskbarCreated) {
+        RefreshTrayIcons();
+        UpdateTrayIcon(true);
+        return 0;
+    }
     switch (message) {
+    case WM_SETTINGCHANGE:
+        RefreshTrayIcons();
+        UpdateTrayIcon(false);
+        break;
     case WM_TRAYICON:
         if (LOWORD(lParam) == WM_LBUTTONUP) {
             Toggle();
@@ -150,7 +126,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
         case IDM_AUTOSTART: ToggleAutoStart(); break;
         case IDM_ABOUT:
             MessageBoxW(hWnd, 
-                L"Cay \u2013 B\u1ed9 g\u00f5 ti\u1ebfng Vi\u1ec7t Telex v1.0.7\n\n"
+                L"Cay \u2013 B\u1ed9 g\u00f5 ti\u1ebfng Vi\u1ec7t Telex v1.1.0\n\n"
                 L"Ctrl+Shift = B\u1eadt / T\u1eaft\n\n"
                 L"aa\u2192\u00e2  aw\u2192\u0103  dd\u2192\u0111  ee\u2192\u00ea  oo\u2192\u00f4  ow\u2192\u01a1  uw\u2192\u01b0\n"
                 L"s=s\u1eafc  f=huy\u1ec1n  r=h\u1ecfi  x=ng\u00e3  j=n\u1eb7ng\n\n"
@@ -252,7 +228,7 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdL
     wchar_t userName[256];
     DWORD userNameLen = 256;
     GetUserNameW(userName, &userNameLen);
-    wsprintfW(mutexName, L"Global\\CayVN_%s", userName);
+    wsprintfW(mutexName, L"Local\\CayVN_%s", userName);
     
     HANDLE hMutex = CreateMutexW(nullptr, TRUE, mutexName);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -261,18 +237,20 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdL
         return 0;
     }
 
-    // Nâng priority
+    // Nâng priority & tắt EcoQoS trên Windows 11 26H2
     SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+    CayIME::Win11::DisableEcoQoS();
 
     // Vì bản mini không dùng CRT startup (để tối ưu dung lượng), constructor của các biến global 
     // sẽ KHÔNG được gọi. Các biến được hệ điều hành zero-init (đưa về 0/false).
     // Do đó phải gán lại các biến cần giá trị khởi tạo khác 0.
     g_engine.autoRestoreEnabled = true;
 
-    // Khởi tạo data (Đã xóa vì data là static)
-    g_iconOn = CreateTrayIcon(RGB(255, 0, 0));
-    g_iconOff = CreateTrayIcon(RGB(128, 128, 128));
+    g_wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+
+    // Khởi tạo tray icon DPI-aware
+    RefreshTrayIcons();
 
     // Register Message-Only Window Class
     WNDCLASSEXW wcex = { 0 };

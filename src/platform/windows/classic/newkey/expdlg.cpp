@@ -49,6 +49,20 @@ int CExpandDialog::init(
 }
 
 //-------------------------------------------
+void CExpandDialog::updateExpandStrings(LPCTSTR strExpand, LPCTSTR strContract)
+{
+	_tcscpy(m_strExpand, strExpand);
+	_tcscpy(m_strContract, strContract);
+	if (m_hWnd != NULL) {
+		HWND wndCtrl = GetDlgItem(m_hWnd, m_nIDButton);
+		if (wndCtrl != NULL) {
+			SetWindowText(wndCtrl, m_bExpanded ? m_strContract : m_strExpand);
+			InvalidateRect(wndCtrl, NULL, TRUE);
+		}
+	}
+}
+
+//-------------------------------------------
 BOOL CExpandDialog::onDialogExpanding(BOOL /*bExpanded*/) 
 {
 	return (TRUE);
@@ -65,20 +79,18 @@ void CExpandDialog::onDialogExpanded(BOOL /*bExpanded*/)
 BOOL CExpandDialog::onInitDialog() 
 {
 	CVirDialog::onInitDialog();
-	// during initialization, before any windows are shown, shrink the
-	// dialog box so that only the default portion is shown.
-	HWND wndCtrl = GetDlgItem(m_hWnd, m_nIDFrame);
-	ShowWindow(wndCtrl, SW_HIDE);
-	wndCtrl = GetDlgItem(m_hWnd, m_nIDFooter);
-	ShowWindow(wndCtrl, SW_HIDE);
-	wndCtrl = GetDlgItem(m_hWnd, m_nIDButton);
-	SetWindowText(wndCtrl, m_bExpanded? m_strContract : m_strExpand);
 
+	m_savedCtrlCount = 0;
 	m_wasShown = FALSE;
-//	expandBox(TRUE);
 
-	return TRUE;  // return TRUE unless you set the focus to a control
-	              // EXCEPTION: OCX Property Pages should return FALSE
+	HWND wndCtrl = GetDlgItem(m_hWnd, m_nIDFrame);
+	if (wndCtrl) ShowWindow(wndCtrl, SW_HIDE);
+	wndCtrl = GetDlgItem(m_hWnd, m_nIDFooter);
+	if (wndCtrl) ShowWindow(wndCtrl, SW_HIDE);
+	wndCtrl = GetDlgItem(m_hWnd, m_nIDButton);
+	if (wndCtrl) SetWindowText(wndCtrl, m_bExpanded ? m_strContract : m_strExpand);
+
+	return TRUE;
 }
 
 
@@ -117,166 +129,152 @@ BOOL CExpandDialog::expand(BOOL bExpand)
 {
 	BOOL bShouldExpand;
 
-	// if the current state matches the flag passed into this
-	// routine, then there is no need to do anything.  Note that
-	// the virtual functions OnDialogExpanding and OnDialogExpanded
-	// are not called.
-	if (bExpand == m_bExpanded) return TRUE;
+	if (bExpand == m_bExpanded && m_wasShown) return TRUE;
 
-	// call the virtual function to see if it is OK to expand the dialog.
 	bShouldExpand = onDialogExpanding(m_bExpanded);
 
-	
-	// if OnDialogExpanding returns OK (TRUE), then call the appropriate
-	// functions to expand the dialog.
 	if (bShouldExpand)
 	{
 		expandBox(bExpand);
-		// call the notification for the post-expand
 		onDialogExpanded(m_bExpanded);
 	}
 
-	return(m_bExpanded == bExpand);
+	return (m_bExpanded == bExpand);
 }
 
 
 //-------------------------------------------
 void CExpandDialog::expandBox(BOOL fExpand)
 {
-	// if the dialog is already in the requested state, return
-	// immediately.
-	if (fExpand == m_bExpanded) return;
-
-	RECT rcWnd, rcDefaultBox, rcChild, rcIntersection, rcFooter, rcTempFooter;
-	HWND wndChild = NULL;
-	HWND wndDefaultBox = NULL;
-
-	GetWindowRect(m_hWnd, &rcWnd);
-
-	// get the window of the button 
 	HWND wndCtrl = GetDlgItem(m_hWnd, m_nIDButton);
-	if (wndCtrl == NULL) return;
-
-	wndDefaultBox = GetDlgItem(m_hWnd, m_nIDFrame);
-	if (wndDefaultBox==NULL) return;
-
-	// retrieve coordinates for the default child window
-	GetWindowRect(wndDefaultBox, &rcDefaultBox);
-
+	HWND wndDefaultBox = GetDlgItem(m_hWnd, m_nIDFrame);
 	HWND wndFooter = GetDlgItem(m_hWnd, m_nIDFooter);
-	if (wndFooter == NULL) return;
-	GetWindowRect(wndFooter, &rcFooter);
-	if (m_bExpanded)
-		rcTempFooter = rcFooter;
-	else {
-		rcTempFooter.left = rcDefaultBox.left;
-		rcTempFooter.top = rcDefaultBox.bottom;
-		rcTempFooter.right = rcTempFooter.left + (rcFooter.right - rcFooter.left);
-		rcTempFooter.bottom = rcTempFooter.top + (rcFooter.bottom - rcFooter.top);
-	}
 
-	// Calculate offsets to move the footer
-	int dx, dy;
-	dx = rcFooter.left - rcDefaultBox.left;
-	dy = rcFooter.top - rcDefaultBox.bottom;
-	if (!fExpand) {
-		dx = -dx;
-		dy = -dy;
-	}
-	dx = 0;
+	if (wndCtrl == NULL || wndDefaultBox == NULL || wndFooter == NULL)
+		return;
 
-	// enable/disable all of the child window outside of the default box.
-	wndChild = GetTopWindow(m_hWnd);
-	
-	POINT pt;
-	for ( ; wndChild != NULL; wndChild = GetWindow(wndChild, GW_HWNDNEXT))
+	// Lock visual updates to avoid flickering and visual jump
+	SendMessage(m_hWnd, WM_SETREDRAW, FALSE, 0);
+
+	// First-time initialization: record full expanded dimensions and cache original child positions
+	if (!m_wasShown)
 	{
-		// get rectangle occupied by child window in screen coordinates.
-		GetWindowRect(wndChild, &rcChild);
-		if (!IntersectRect(&rcIntersection, &rcChild, &rcDefaultBox))
+		m_wasShown = TRUE;
+
+		RECT rcWnd;
+		GetWindowRect(m_hWnd, &rcWnd);
+		m_tsize.cx = rcWnd.right - rcWnd.left;
+		m_tsize.cy = rcWnd.bottom - rcWnd.top;
+
+		RECT rcDefaultBox, rcFooter;
+		GetWindowRect(wndDefaultBox, &rcDefaultBox);
+		GetWindowRect(wndFooter, &rcFooter);
+
+		m_savedCtrlCount = 0;
+		HWND child = GetTopWindow(m_hWnd);
+		for (; child != NULL && m_savedCtrlCount < 64; child = GetWindow(child, GW_HWNDNEXT))
 		{
-			if ((!m_wasShown || IsWindowVisible(wndChild)) && 
-				wndChild != wndFooter && 
-				IntersectRect(&rcIntersection, &rcChild, &rcTempFooter)) {
-				pt.x = rcChild.left + dx;
-				pt.y = rcChild.top + dy;
-				ScreenToClient(m_hWnd, &pt);
-				SetWindowPos(
-						wndChild,
-						HWND_TOP,
-						pt.x, //rcChild.left,
-						pt.y, //rcChild.top,
-						0,
-						0,
-						SWP_NOZORDER | SWP_NOSIZE);
-				ShowWindow(wndChild, SW_SHOW);
+			if (child == wndDefaultBox || child == wndFooter)
+				continue;
+
+			RECT rcChild, rcIntersect;
+			GetWindowRect(child, &rcChild);
+
+			CtrlPos &cp = m_savedCtrls[m_savedCtrlCount];
+			cp.hWnd = child;
+
+			// Convert to client coordinates of the dialog
+			POINT ptTopLeft = { rcChild.left, rcChild.top };
+			POINT ptBottomRight = { rcChild.right, rcChild.bottom };
+			ScreenToClient(m_hWnd, &ptTopLeft);
+			ScreenToClient(m_hWnd, &ptBottomRight);
+			cp.rcOrig.left = ptTopLeft.x;
+			cp.rcOrig.top = ptTopLeft.y;
+			cp.rcOrig.right = ptBottomRight.x;
+			cp.rcOrig.bottom = ptBottomRight.y;
+
+			// Determine classification:
+			// 1. Is it inside default upper box?
+			if (IntersectRect(&rcIntersect, &rcChild, &rcDefaultBox)) {
+				cp.isFooter = FALSE;
+				cp.isMiddle = FALSE;
 			}
+			// 2. Is it inside or overlapping the footer box?
+			else if (IntersectRect(&rcIntersect, &rcChild, &rcFooter)) {
+				cp.isFooter = TRUE;
+				cp.isMiddle = FALSE;
+			}
+			// 3. Otherwise, it is an advanced middle option
 			else {
-				//EnableWindow(wndChild, fExpand); //DEBUG
-				ShowWindow(wndChild, fExpand? SW_SHOW : SW_HIDE);
+				cp.isFooter = FALSE;
+				cp.isMiddle = TRUE;
 			}
-			//EnableWindow(wndChild, fExpand);
-			//ShowWindow(wndChild, fExpand? SW_SHOW : SW_HIDE);
+
+			m_savedCtrlCount++;
 		}
 	}
 
-	if (!fExpand)  // we are contracting
-	{
-		if (!m_wasShown)
-		{
-			m_wasShown = 1;
-			// this is the first time we are being called to shrink the dialog
-			// box.  The dialog box is currently in its expanded size and we must
-			// save the expanded width and height so that it can be restored
-			// later when the dialog box is expanded.
-			m_tsize.cx = rcWnd.right - rcWnd.left;
-			m_tsize.cy = rcWnd.bottom - rcWnd.top;
+	RECT rcWnd, rcDefaultBox, rcFooter;
+	GetWindowRect(m_hWnd, &rcWnd);
+	GetWindowRect(wndDefaultBox, &rcDefaultBox);
+	GetWindowRect(wndFooter, &rcFooter);
 
-			// we also hide the default box here so that it is not visible
-			ShowWindow(wndDefaultBox, SW_HIDE);
+	// Difference in Y to shift the footer up when contracted
+	int dyContract = rcFooter.top - rcDefaultBox.bottom;
+
+	// Reposition each cached control based on original coordinates
+	for (int i = 0; i < m_savedCtrlCount; i++)
+	{
+		const CtrlPos &cp = m_savedCtrls[i];
+		if (!IsWindow(cp.hWnd)) continue;
+
+		if (cp.isFooter)
+		{
+			int targetY = fExpand ? cp.rcOrig.top : (cp.rcOrig.top - dyContract);
+			SetWindowPos(cp.hWnd, NULL,
+				cp.rcOrig.left,
+				targetY,
+				0, 0,
+				SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
+			ShowWindow(cp.hWnd, SW_SHOW);
 		}
-		// shrink the dialog box so that it encompasses everything from the top,
-		// left up to and including the default box.
-		SetWindowPos(m_hWnd, 
-			HWND_TOP,
-			0,
-			0,
-			rcDefaultBox.right - rcWnd.left, 
-			rcDefaultBox.bottom - rcWnd.top + (rcFooter.bottom - rcFooter.top), // adding extra space for the footer
-			SWP_NOZORDER|SWP_NOMOVE);
+		else if (cp.isMiddle)
+		{
+			ShowWindow(cp.hWnd, fExpand ? SW_SHOW : SW_HIDE);
+		}
+		// Default box controls stay put and visible
+	}
+
+	if (!fExpand)
+	{
+		// Contract dialog window height
+		int contractedHeight = (rcDefaultBox.bottom - rcWnd.top) + (rcFooter.bottom - rcFooter.top) + 8;
+		SetWindowPos(m_hWnd, NULL, 0, 0,
+			rcWnd.right - rcWnd.left,
+			contractedHeight,
+			SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
 
 		SetWindowText(wndCtrl, m_strExpand);
-
-		// record that the dialog is contracted.
 		m_bExpanded = FALSE;
 	}
-	else // we are expanding
+	else
 	{
-		SetWindowPos(
-			m_hWnd,
-			HWND_TOP,
-			0,
-			0,
+		// Expand dialog window back to original size
+		SetWindowPos(m_hWnd, NULL, 0, 0,
 			m_tsize.cx,
 			m_tsize.cy,
-			SWP_NOZORDER|SWP_NOMOVE);
+			SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
 
-		// make sure that the entire dialog box is visible on the user's
-		// screen.
-		SendMessage(m_hWnd, DM_REPOSITION, 0, 0);
-
-		// hide the footer
-		ShowWindow(wndFooter, SW_HIDE);
-
-		if (m_bAllowContract)
-		{
+		if (m_bAllowContract) {
 			SetWindowText(wndCtrl, m_strContract);
 		}
-		else
-		{
-			//EnableWindow(wndCtrl, FALSE); //debug
-		}
-
 		m_bExpanded = TRUE;
 	}
+
+	ShowWindow(wndDefaultBox, SW_HIDE);
+	ShowWindow(wndFooter, SW_HIDE);
+
+	// Re-enable drawing and perform single clean repaint
+	SendMessage(m_hWnd, WM_SETREDRAW, TRUE, 0);
+	RedrawWindow(m_hWnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE | RDW_ALLCHILDREN);
 }

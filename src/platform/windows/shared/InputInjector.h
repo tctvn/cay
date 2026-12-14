@@ -12,6 +12,9 @@ public:
     // Gửi: [ZWJ dummy] + [backspaceCount x VK_BACK] + [newText characters]
     // tất cả trong một lần gọi SendInput để tránh Chrome autocomplete races.
     static void ReplaceText(int backspaceCount, const wchar_t* newText, int newTextLen);
+
+    // Trả về true nếu lần gọi SendInput gần nhất bị UIPI/Administrator Protection chặn.
+    static bool WasLastInputBlockedByUIPI();
 };
 
 } // namespace CayIME

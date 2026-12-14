@@ -82,9 +82,9 @@ CayimeEngine::CayimeEngine(fcitx::Instance* instance)
     : instance_(instance) {
     engine_.OnInjectText = GlobalInjectText;
 
-    forcePreeditAction_.setShortText("Gạch chân: Tự động");
+    forcePreeditAction_.setShortText("Gạch chân: Luôn bật");
     forcePreeditAction_.setCheckable(true);
-    forcePreeditAction_.setChecked(false);
+    forcePreeditAction_.setChecked(true);
 
     instance_->userInterfaceManager().registerAction("cayime-force-preedit", &forcePreeditAction_);
 

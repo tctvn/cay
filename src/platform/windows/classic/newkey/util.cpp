@@ -289,6 +289,19 @@ BOOL CVirDialog::onCancel()
 //------------------------------------------
 BOOL CVirDialog::onInitDialog()
 {
+	if (m_hWnd != NULL) {
+		// Windows 11 DWM Rounded Corners
+		typedef HRESULT (WINAPI *DwmSetWindowAttributeFunc)(HWND, DWORD, LPCVOID, DWORD);
+		static HMODULE hDwm = LoadLibrary(_T("dwmapi.dll"));
+		if (hDwm) {
+			static DwmSetWindowAttributeFunc pDwmSetWindowAttribute = 
+				(DwmSetWindowAttributeFunc)GetProcAddress(hDwm, "DwmSetWindowAttribute");
+			if (pDwmSetWindowAttribute) {
+				DWORD cornerPref = 2; // DWMWCP_ROUND (Windows 11)
+				pDwmSetWindowAttribute(m_hWnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerPref, sizeof(cornerPref));
+			}
+		}
+	}
 	return TRUE;
 }
 

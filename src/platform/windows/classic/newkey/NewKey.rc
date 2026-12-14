@@ -94,6 +94,8 @@ BEGIN
                     WS_GROUP | WS_TABSTOP,66,49,63,10
     CONTROL         "ALT + Z",IDC_SW_KEY2,"Button",BS_AUTORADIOBUTTON,66,60,
                     42,10
+    CONTROL         "Tuỳ chỉnh",IDC_SW_KEY3,"Button",BS_AUTORADIOBUTTON,110,
+                    60,65,10
     CONTROL         "&Taskbar",IDOK,"Button",BS_OWNERDRAW | WS_TABSTOP,188,
                     11,55,17
     CONTROL         "&Kt thc",IDC_EXIT,"Button",BS_OWNERDRAW | WS_TABSTOP,
@@ -263,36 +265,39 @@ END
 #if defined(APSTUDIO_INVOKED)
 IDD_KEY_DIALOG$(_UNICODE) DIALOGEX 0, 0, 257, 188
 #else
-IDD_KEY_DIALOG DIALOGEX 0, 0, 257, 188
+IDD_KEY_DIALOG DIALOGEX 0, 0, 250, 193
 #endif
 STYLE DS_SETFONT | DS_MODALFRAME | DS_SETFOREGROUND | DS_CENTER | WS_POPUP | 
     WS_CLIPSIBLINGS | WS_CAPTION | WS_SYSMENU
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "Cay Classic"
-FONT 8, "Arial", 0, 0, 0x0
+FONT 8, "MS Shell Dlg", 0, 0, 0x0
 BEGIN
-    COMBOBOX        IDC_CODE_TABLE,69,15,119,64,CBS_DROPDOWNLIST | 
+    COMBOBOX        IDC_CODE_TABLE,66,14,112,64,CBS_DROPDOWNLIST | 
                     WS_VSCROLL | WS_TABSTOP
-    COMBOBOX        IDC_INPUT_METHOD,69,33,95,52,CBS_DROPDOWNLIST | 
+    COMBOBOX        IDC_INPUT_METHOD,66,32,83,52,CBS_DROPDOWNLIST | 
                     WS_VSCROLL | WS_TABSTOP
     CONTROL         "CTRL + SHIFT",IDC_SW_KEY1,"Button",BS_AUTORADIOBUTTON | 
-                    WS_GROUP | WS_TABSTOP,69,50,63,10
-    CONTROL         "ALT + Z",IDC_SW_KEY2,"Button",BS_AUTORADIOBUTTON,69,61,
+                    WS_GROUP | WS_TABSTOP,66,49,63,10
+    CONTROL         "ALT + Z",IDC_SW_KEY2,"Button",BS_AUTORADIOBUTTON,66,60,
                     42,10
-    CONTROL         "&Taskbar",IDOK,"Button",BS_OWNERDRAW | WS_TABSTOP,200,
-                    11,49,17
-    CONTROL         "&Kt thc",IDC_EXIT,"Button",BS_OWNERDRAW | WS_TABSTOP,
-                    200,33,49,17
+    CONTROL         "Tuỳ chỉnh",IDC_SW_KEY3,"Button",BS_AUTORADIOBUTTON,110,
+                    60,65,10
+    CONTROL         "&Close",IDOK,"Button",BS_OWNERDRAW | WS_TABSTOP,188,
+                    11,55,17
+    CONTROL         "&Exit",IDC_EXIT,"Button",BS_OWNERDRAW | WS_TABSTOP,
+                    188,33,55,17
     CONTROL         "Advanced",IDC_EXPAND,"Button",BS_OWNERDRAW | WS_TABSTOP,
-                    200,55,49,17
+                    188,55,55,17
     CONTROL         "Cho php g du m, mc  cui t",IDC_FREE_MARKING,
-                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,13,94,138,10
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,13,94,130,10
     CONTROL         "Phi g du ngay sau nguyn m",IDC_TONE_CTRL,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,13,106,140,10
+                    BS_AUTOCHECKBOX | WS_TABSTOP,13,106,142,10
     CONTROL         "B du o, u (thay v a, y)",IDC_MODERN_STYLE,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,13,118,127,10
+                    BS_AUTOCHECKBOX | WS_TABSTOP,13,118,115,10
     CONTROL         "S dng clipboard cho unicode",IDC_USE_CLIPBOARD,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,13,130,130,9
+                    BS_AUTOCHECKBOX | NOT WS_VISIBLE | WS_TABSTOP,13,130,130,
+                    10
     CONTROL         "Vietnamese interface",IDC_VIET_GUI,"Button",
                     BS_AUTOCHECKBOX | WS_TABSTOP,157,93,82,10
     CONTROL         "Enable macros",IDC_MACRO_CHECK,"Button",BS_AUTOCHECKBOX | 
@@ -300,22 +305,22 @@ BEGIN
     CONTROL         "Macro table...",IDC_MACRO_BTN,"Button",BS_OWNERDRAW | 
                     WS_TABSTOP,156,119,71,15
     CONTROL         "Bt hi thoi ny khi khi ng",IDC_SHOW_DLG,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,13,146,121,10
+                    BS_AUTOCHECKBOX | WS_TABSTOP,13,148,113,10
     CONTROL         "Auto-run Cay Classic at boot time",IDC_AUTO_START,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,142,146,109,10
+                    BS_AUTOCHECKBOX | WS_TABSTOP,138,148,105,10
     CONTROL         "&Hng dn",IDC_OPEN_HELP,"Button",BS_OWNERDRAW | 
-                    WS_TABSTOP,10,163,60,17
+                    WS_TABSTOP,10,168,55,17
     CONTROL         "Thng tin",IDC_ABOUT,"Button",BS_OWNERDRAW | WS_TABSTOP,
-                    73,163,60,17
+                    69,168,55,17
     CONTROL         "Mc nh",IDC_RESET,"Button",BS_OWNERDRAW | WS_TABSTOP,
-                    136,163,60,17
-    GROUPBOX        "iu khin",IDC_CONTROL_GROUP,7,7,187,66
+                    128,168,55,17
+    GROUPBOX        "iu khin",IDC_CONTROL_GROUP,7,7,175,66
     LTEXT           "Bng m:",IDC_CHARSET_PROMPT,14,17,52,8,SS_NOPREFIX
-    LTEXT           "Phm chuyn:",IDC_SWITCHKEY_PROMPT,13,51,49,8
+    LTEXT           "Phm chuyn:",IDC_SWITCHKEY_PROMPT,13,51,48,8
     LTEXT           "Kiu g phm:",IDC_KEYMODE_PROMPT,14,33,48,8
-    CONTROL         "",IDC_COMPACT_FRAME,"Static",SS_BLACKFRAME,5,6,254,75
-    CONTROL         "",IDC_FOOTER_FRAME,"Static",SS_BLACKFRAME,7,160,234,27
-    GROUPBOX        "La chn",IDC_OPTION_GROUP,7,82,242,60
+    CONTROL         "",IDC_COMPACT_FRAME,"Static",SS_BLACKFRAME,8,6,244,75
+    CONTROL         "",IDC_FOOTER_FRAME,"Static",SS_BLACKFRAME,7,163,234,29
+    GROUPBOX        "La chn",IDC_OPTION_GROUP,7,82,236,61
 END
 #endif
 
@@ -329,15 +334,14 @@ STYLE DS_SETFONT | DS_MODALFRAME | DS_SETFOREGROUND | DS_CENTER | WS_POPUP |
     WS_CAPTION
 EXSTYLE WS_EX_APPWINDOW
 CAPTION "Cay Classic Toolkit"
-FONT 8, "Arial", 0, 0, 0x1
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     COMBOBOX        IDC_IN_CHARSET,55,17,117,150,CBS_DROPDOWNLIST | 
                     WS_VSCROLL | WS_TABSTOP
     CONTROL         "Tu dong nhan dang",IDC_AUTO_DETECT,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,55,32,117,10
-    CONTROL         "Tự động nhận dạng",IDC_AUTO_DETECT,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,55,32,117,10
     COMBOBOX        IDC_OUT_CHARSET,55,45,117,149,CBS_DROPDOWNLIST | 
                     WS_VSCROLL | WS_TABSTOP
-    CONTROL         "Swap charset",IDC_SWAP_CHARSET,"Button",BS_OWNERDRAW |
+    CONTROL         "Swap charset",IDC_SWAP_CHARSET,"Button",BS_OWNERDRAW | 
                     WS_TABSTOP,55,64,68,16
     CONTROL         "Convert clipboard",IDC_CLIPBOARD,"Button",
                     BS_AUTOCHECKBOX | WS_TABSTOP,7,87,94,9
@@ -382,7 +386,7 @@ IDD_ABOUT DIALOGEX 0, 0, 238, 132
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | 
     WS_SYSMENU
 CAPTION "About Cay Classic [Build 050711 NT]"
-FONT 8, "Arial", 0, 0, 0x0
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     CONTROL         "OK",IDOK,"Button",BS_OWNERDRAW | WS_TABSTOP,95,108,46,
                     16
@@ -412,7 +416,7 @@ IDD_MACRO DIALOGEX 0, 0, 327, 202
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | 
     WS_SYSMENU
 CAPTION "Macro Definition"
-FONT 8, "Arial", 0, 0, 0x0
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     EDITTEXT        IDC_KEY,7,19,51,14,ES_AUTOHSCROLL
     EDITTEXT        IDC_TEXT,62,19,205,14,ES_AUTOHSCROLL
@@ -560,6 +564,11 @@ BEGIN
     IDS_APP_TITLE           "Cay Classic"
     IDS_ABOUT               "&About Cay Classic..."
 END
+
+//
+// Manifest
+//
+1                       24                      "../../shared/cay.manifest"
 
 #endif    // English (U.S.) resources
 /////////////////////////////////////////////////////////////////////////////

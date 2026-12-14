@@ -34,6 +34,10 @@ public:
     InputHookManager();
     ~InputHookManager();
 
+    // Cài đặt lại hooks nếu bị hệ thống gỡ bỏ (Windows 11 LowLevelHooksTimeout / Explorer restart).
+    bool ReinstallHooks();
+    bool IsActive() const { return _kbHook != nullptr; }
+
 private:
     HHOOK _kbHook;
     HHOOK _mouseHook;

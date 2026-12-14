@@ -6,6 +6,7 @@
 #include "CayEngine.h"
 #include "KeyboardHookManager.h"
 #include "InputInjector.h"
+#include "Win11Helper.h"
 #include "resource.h"
 #include "ConfigManager.h"
 #include <algorithm>
@@ -45,6 +46,28 @@ ConfigData g_config;
 bool g_capturingHotkey = false;
 HWINEVENTHOOK g_winEventHook = nullptr;
 HWND g_hExcludeDlg = nullptr;
+UINT g_wmTaskbarCreated = 0;
+HBRUSH g_hDarkBgBrush = nullptr;
+
+INT_PTR HandleDarkModeColor(UINT message, WPARAM wParam) {
+    if (!CayIME::Win11::IsAppsDarkMode()) return FALSE;
+    HDC hdc = (HDC)wParam;
+    if (message == WM_CTLCOLORDLG || message == WM_CTLCOLORSTATIC || message == WM_CTLCOLORBTN) {
+        SetTextColor(hdc, RGB(243, 243, 243));
+        SetBkColor(hdc, RGB(32, 32, 32));
+        if (!g_hDarkBgBrush) g_hDarkBgBrush = CreateSolidBrush(RGB(32, 32, 32));
+        return (INT_PTR)g_hDarkBgBrush;
+    }
+    return FALSE;
+}
+
+void RefreshTrayIcons() {
+    if (g_iconOn)  DestroyIcon(g_iconOn);
+    if (g_iconOff) DestroyIcon(g_iconOff);
+    bool lightTaskbar = CayIME::Win11::IsSystemLightTheme();
+    g_iconOn  = CayIME::Win11::CreateDpiAwareTrayIcon(RGB(220, 38, 38), L"V");
+    g_iconOff = CayIME::Win11::CreateDpiAwareTrayIcon(lightTaskbar ? RGB(100, 100, 100) : RGB(128, 128, 128), L"E");
+}
 
 // Forward declarations
 void Toggle();
@@ -106,8 +129,15 @@ std::wstring GetHotkeyString() {
 INT_PTR CALLBACK MacroDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
     case WM_INITDIALOG:
+        CayIME::Win11::ApplyWindowTheme(hDlg, false);
+        CayIME::Win11::ApplyChildControlsTheme(hDlg);
         RefreshMacroList(hDlg);
         return (INT_PTR)TRUE;
+    case WM_CTLCOLORDLG:
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLORBTN:
+        if (INT_PTR r = HandleDarkModeColor(message, wParam)) return r;
+        break;
     case WM_COMMAND:
         if (HIWORD(wParam) == EN_SETFOCUS) {
             if (LOWORD(wParam) == IDC_TXT_MACRO_KEY || LOWORD(wParam) == IDC_TXT_MACRO_VAL) {
@@ -169,9 +199,16 @@ INT_PTR CALLBACK ExcludeDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM l
     switch (message) {
     case WM_INITDIALOG:
         g_hExcludeDlg = hDlg;
+        CayIME::Win11::ApplyWindowTheme(hDlg, false);
+        CayIME::Win11::ApplyChildControlsTheme(hDlg);
         RefreshDisabledAppList(hDlg);
         SendDlgItemMessageW(hDlg, IDC_CHK_AUTO_REMEMBER, BM_SETCHECK, g_config.autoRememberApp ? BST_CHECKED : BST_UNCHECKED, 0);
         return (INT_PTR)TRUE;
+    case WM_CTLCOLORDLG:
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLORBTN:
+        if (INT_PTR r = HandleDarkModeColor(message, wParam)) return r;
+        break;
     case WM_COMMAND:
         if (LOWORD(wParam) == IDC_CHK_AUTO_REMEMBER) {
             g_config.autoRememberApp = (SendDlgItemMessageW(hDlg, IDC_CHK_AUTO_REMEMBER, BM_GETCHECK, 0, 0) == BST_CHECKED);
@@ -229,9 +266,16 @@ INT_PTR CALLBACK ExcludeDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM l
 INT_PTR CALLBACK SettingsDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
     case WM_INITDIALOG:
+        CayIME::Win11::ApplyWindowTheme(hDlg, true);
+        CayIME::Win11::ApplyChildControlsTheme(hDlg);
         SetDlgItemTextW(hDlg, IDC_TXT_HOTKEY, GetHotkeyString().c_str());
         SendDlgItemMessageW(hDlg, IDC_CHK_AUTO_RESTORE, BM_SETCHECK, g_config.autoRestore ? BST_CHECKED : BST_UNCHECKED, 0);
         return (INT_PTR)TRUE;
+    case WM_CTLCOLORDLG:
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLORBTN:
+        if (INT_PTR r = HandleDarkModeColor(message, wParam)) return r;
+        break;
 
     case WM_COMMAND:
         if (LOWORD(wParam) == IDC_BTN_HOTKEY_SAVE) {
@@ -422,7 +466,9 @@ void ShowContextMenu(POINT pt) {
     AppendMenuW(hMenu, MF_STRING, IDM_EXIT, L"Thoát");
 
     SetForegroundWindow(g_hWnd);
-    TrackPopupMenu(hMenu, TPM_BOTTOMALIGN | TPM_LEFTALIGN, pt.x, pt.y, 0, g_hWnd, nullptr);
+    UINT alignFlags = CayIME::Win11::GetTrayMenuAlignFlags(pt);
+    TrackPopupMenu(hMenu, alignFlags, pt.x, pt.y, 0, g_hWnd, nullptr);
+    PostMessageW(g_hWnd, WM_NULL, 0, 0);
     DestroyMenu(hMenu);
 }
 
@@ -456,7 +502,21 @@ void CALLBACK OnForegroundChanged(HWINEVENTHOOK hWinEventHook, DWORD event, HWND
 }
 
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (g_wmTaskbarCreated != 0 && message == g_wmTaskbarCreated) {
+        RefreshTrayIcons();
+        UpdateTrayIcon(true);
+        return 0;
+    }
     switch (message) {
+    case WM_SETTINGCHANGE:
+        RefreshTrayIcons();
+        UpdateTrayIcon(false);
+        if (g_hDlg) {
+            CayIME::Win11::ApplyWindowTheme(g_hDlg, true);
+            CayIME::Win11::ApplyChildControlsTheme(g_hDlg);
+            InvalidateRect(g_hDlg, nullptr, TRUE);
+        }
+        break;
     case WM_TRAYICON:
         if (LOWORD(lParam) == WM_LBUTTONDBLCLK) {
             ShowSettings();
@@ -499,7 +559,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
                     wchar_t userName[256];
                     DWORD userNameLen = 256;
                     GetUserNameW(userName, &userNameLen);
-                    wsprintfW(mutexName, L"Global\\CayVN_%s", userName);
+                    wsprintfW(mutexName, L"Local\\CayVN_%s", userName);
                     g_hMutex = CreateMutexW(nullptr, TRUE, mutexName);
                 }
             }
@@ -689,7 +749,7 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdL
     wchar_t userName[256];
     DWORD userNameLen = 256;
     GetUserNameW(userName, &userNameLen);
-    wsprintfW(mutexName, L"Global\\CayVN_%s", userName);
+    wsprintfW(mutexName, L"Local\\CayVN_%s", userName);
     
     g_hMutex = CreateMutexW(nullptr, TRUE, mutexName);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -698,13 +758,15 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdL
         return 0;
     }
 
-    // Nâng priority
+    // Nâng priority & tắt EcoQoS trên Windows 11 26H2
     SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+    CayIME::Win11::DisableEcoQoS();
 
-    // Khởi tạo data (Đã xóa vì data là static)
-    g_iconOn = CreateTrayIcon(RGB(255, 0, 0));
-    g_iconOff = CreateTrayIcon(RGB(128, 128, 128));
+    g_wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+
+    // Khởi tạo tray icon DPI-aware
+    RefreshTrayIcons();
 
     // Register Message-Only Window Class
     WNDCLASSEXW wcex = { 0 };

@@ -1,4 +1,4 @@
-﻿/*------------------------------------------------------------------------------
+/*------------------------------------------------------------------------------
 UniKey - Vietnamese Keyboard for Windows
 Copyright (C) 1998-2002 Pham Kim Long
 Contact: longp@cslab.felk.cvut.cz
@@ -54,6 +54,7 @@ public:
 	// dialog should expand or contract based on something else besides
 	// the "Advanced" button.
 	BOOL expand(BOOL bExpand);
+	void updateExpandStrings(LPCTSTR strExpand, LPCTSTR strContract);
 
 	// a virtual notification function so that the expanding or contracting
 	// can be aborted if need be.  The function should return TRUE if the
@@ -85,6 +86,15 @@ protected:
 	BOOL m_wasShown;		// records whether the dialog was shown before
 
 	int m_nIDFooter;		// ID of the footer control
+
+	struct CtrlPos {
+		HWND hWnd;
+		RECT rcOrig; // client coordinates in fully expanded state
+		BOOL isFooter;
+		BOOL isMiddle;
+	};
+	CtrlPos m_savedCtrls[64];
+	int m_savedCtrlCount;
 
 private:
 	void expandBox(BOOL fExpand);

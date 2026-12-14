@@ -119,6 +119,17 @@ int CKeyDlg::init(HINSTANCE hInst, HWND hWndOwner)
 }
 
 //------------------------------------------
+void CKeyDlg::updateCustomKeyLabel()
+{
+	if (m_swKeyBtn3 != NULL) {
+		wchar_t name[128];
+		GetCustomHotkeyName(m_pPref->m_customCtrl, m_pPref->m_customShift, m_pPref->m_customAlt, m_pPref->m_customWin, m_pPref->m_customVK, name, 128);
+		SetWindowText(m_swKeyBtn3, name);
+		InvalidateRect(m_swKeyBtn3, NULL, TRUE);
+	}
+}
+
+//------------------------------------------
 void CKeyDlg::loadDlgInfo(CUserPref *pPref)
 {
 	int i;
@@ -160,6 +171,13 @@ void CKeyDlg::loadDlgInfo(CUserPref *pPref)
 				BM_SETCHECK, 
 				(pPref->m_switchKey==1)? BST_CHECKED : BST_UNCHECKED, 
 				0);
+
+	SendMessage(m_swKeyBtn3, 
+				BM_SETCHECK, 
+				(pPref->m_switchKey==2)? BST_CHECKED : BST_UNCHECKED, 
+				0);
+	updateCustomKeyLabel();
+
 	SendDlgItemMessage(m_hWnd, IDC_VIET_GUI, BM_SETCHECK,
 				(pPref->m_vietGUI)? BST_CHECKED : BST_UNCHECKED,
 				0);
@@ -175,15 +193,6 @@ void CKeyDlg::loadDlgInfo(CUserPref *pPref)
 		EnableWindow(GetDlgItem(m_hWnd, IDC_VIET_GUI), FALSE);
 
 	pPref->m_changes = 0;
-
-	OSVERSIONINFO osinfo;
-	osinfo.dwOSVersionInfoSize = sizeof(OSVERSIONINFO);
-	GetVersionEx(&osinfo);
-	if (osinfo.dwMajorVersion < 4 || osinfo.dwPlatformId != VER_PLATFORM_WIN32_NT) {
-		Button_SetCheck(m_useUnicodeClipboardCheck, 1);
-		EnableWindow(m_useUnicodeClipboardCheck, FALSE);
-	}
-
 }
 
 void CKeyDlg::updateUI(CUserPref *pPref)
@@ -196,6 +205,8 @@ void CKeyDlg::updateUI(CUserPref *pPref)
 	SendMessage(m_modernStyleCheck, BM_SETCHECK, (pPref->m_modernStyle)? BST_CHECKED : BST_UNCHECKED, 0);
 	SendMessage(m_swKeyBtn1, BM_SETCHECK, (pPref->m_switchKey==0)? BST_CHECKED : BST_UNCHECKED, 0);
 	SendMessage(m_swKeyBtn2, BM_SETCHECK, (pPref->m_switchKey==1)? BST_CHECKED : BST_UNCHECKED, 0);
+	SendMessage(m_swKeyBtn3, BM_SETCHECK, (pPref->m_switchKey==2)? BST_CHECKED : BST_UNCHECKED, 0);
+	updateCustomKeyLabel();
 	SendDlgItemMessage(m_hWnd, IDC_VIET_GUI, BM_SETCHECK, (pPref->m_vietGUI)? BST_CHECKED : BST_UNCHECKED, 0);
 	SendDlgItemMessage(m_hWnd, IDC_AUTO_START, BM_SETCHECK, (pPref->m_autoStart)? BST_CHECKED : BST_UNCHECKED, 0);
 	Button_SetCheck(m_macroCheck, pPref->m_macroEnabled);
@@ -224,7 +235,8 @@ void CKeyDlg::storeDlgInfo(CUserPref *pPref)
 		pPref->m_inMethod = sel;
 	}
 	
-	sel = (SendMessage(m_swKeyBtn1, BM_GETCHECK, 0, 0) == BST_CHECKED)? 0 : 1;
+	sel = (SendMessage(m_swKeyBtn1, BM_GETCHECK, 0, 0) == BST_CHECKED)? 0 : 
+	      ((SendMessage(m_swKeyBtn2, BM_GETCHECK, 0, 0) == BST_CHECKED)? 1 : 2);
 	if (sel != (int)pPref->m_switchKey) {
 		pPref->m_changes |= PREF_CHANGE_SWITCHKEY;
 		pPref->m_switchKey = sel;
@@ -315,7 +327,18 @@ BOOL CKeyDlg::DialogProc(
 	case WM_DRAWITEM:
 		// Send reflection message to back the control
 		return SendDlgItemMessage(hDlg, wParam, WM_DRAWITEM, wParam, lParam);
+	case WM_HOOK_CAPTURE_HOTKEY_DONE:
+		updateCustomKeyLabel();
+		SendMessage(m_swKeyBtn1, BM_SETCHECK, BST_UNCHECKED, 0);
+		SendMessage(m_swKeyBtn2, BM_SETCHECK, BST_UNCHECKED, 0);
+		SendMessage(m_swKeyBtn3, BM_SETCHECK, BST_CHECKED, 0);
+		m_pPref->m_switchKey = 2;
+		m_pPref->m_changes |= PREF_CHANGE_SWITCHKEY;
+		SetSwitchKey(2);
+		SetCustomHotkey(m_pPref->m_customCtrl, m_pPref->m_customShift, m_pPref->m_customAlt, m_pPref->m_customWin, m_pPref->m_customVK);
+		return TRUE;
 	case WM_DESTROY:
+		StopCaptureHotkey();
 		if (m_hStdFont != NULL) {
 			DeleteObject(m_hStdFont);
 			m_hStdFont = NULL;
@@ -395,6 +418,7 @@ BOOL CKeyDlg::onInitDialog()
 
 	m_swKeyBtn1 = GetDlgItem(m_hWnd, IDC_SW_KEY1);
 	m_swKeyBtn2 = GetDlgItem(m_hWnd, IDC_SW_KEY2);
+	m_swKeyBtn3 = GetDlgItem(m_hWnd, IDC_SW_KEY3);
 
 	m_inputList = GetDlgItem(m_hWnd, IDC_INPUT_METHOD);
 
@@ -406,6 +430,7 @@ BOOL CKeyDlg::onInitDialog()
 //-----------------------------------------------
 BOOL CKeyDlg::onOK()
 {
+	StopCaptureHotkey();
 	HWND hFocusWnd = GetFocus();
 	if (IsPushButton(hFocusWnd)) {
 		int id = GetDlgCtrlID(hFocusWnd);
@@ -425,6 +450,7 @@ BOOL CKeyDlg::onOK()
 //-----------------------------------------------
 BOOL CKeyDlg::onCancel()
 {
+	StopCaptureHotkey();
 	ModifyStatusIcon();
 	return TRUE;
 }
@@ -434,6 +460,30 @@ BOOL CKeyDlg::onCommand(WPARAM wParam, LPARAM lParam)
 {
 	WORD cmd = GET_WM_COMMAND_ID(wParam, lParam);
 	switch (cmd) {
+	case IDC_SW_KEY1:
+		if (GET_WM_COMMAND_CMD(wParam, lParam) == BN_CLICKED) {
+			StopCaptureHotkey();
+			m_pPref->m_switchKey = 0;
+			m_pPref->m_changes |= PREF_CHANGE_SWITCHKEY;
+			SetSwitchKey(0);
+			updateCustomKeyLabel();
+		}
+		break;
+	case IDC_SW_KEY2:
+		if (GET_WM_COMMAND_CMD(wParam, lParam) == BN_CLICKED) {
+			StopCaptureHotkey();
+			m_pPref->m_switchKey = 1;
+			m_pPref->m_changes |= PREF_CHANGE_SWITCHKEY;
+			SetSwitchKey(1);
+			updateCustomKeyLabel();
+		}
+		break;
+	case IDC_SW_KEY3:
+		if (GET_WM_COMMAND_CMD(wParam, lParam) == BN_CLICKED) {
+			SetWindowText(m_swKeyBtn3, _T("[Bấm phím mới...]"));
+			StartCaptureHotkey(m_hWnd);
+		}
+		break;
 	case IDC_ABOUT:
 		DoAbout(m_hInst, m_hWnd, 
 			(SendDlgItemMessage(m_hWnd, IDC_VIET_GUI, BM_GETCHECK, 0, 0) == BST_CHECKED)? 1 : 0);
@@ -511,6 +561,7 @@ void CKeyDlg::applyLanguage(int langIdx)
 #endif
 		SendDlgItemMessage(m_hWnd, m_nIDButton, WM_SETTEXT, 
 			               0, (LPARAM)(m_bExpanded ? m_strContract : m_strExpand));
+		InvalidateRect(GetDlgItem(m_hWnd, m_nIDButton), NULL, TRUE);
 	}
 }
 

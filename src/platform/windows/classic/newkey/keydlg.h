@@ -1,4 +1,4 @@
-﻿/*------------------------------------------------------------------------------
+/*------------------------------------------------------------------------------
 UniKey - Vietnamese Keyboard for Windows
 Copyright (C) 1998-2002 Pham Kim Long
 Contact: longp@cslab.felk.cvut.cz
@@ -42,10 +42,11 @@ public:
 protected:
 	//HFONT m_hStdFont; //TEST
 	CCustomButton m_aboutBtn, m_okBtn, m_helpBtn, m_cancelBtn, m_resetBtn, m_expandBtn, m_macroBtn;
-	HWND m_codeList, m_inputList, m_showCtrl, m_swKeyBtn1, m_swKeyBtn2, 
+	HWND m_codeList, m_inputList, m_showCtrl, m_swKeyBtn1, m_swKeyBtn2, m_swKeyBtn3,
 		 m_markCheck, m_toneCtrl, m_modernStyleCheck, m_macroCheck, m_useUnicodeClipboardCheck;
 	CUserPref *m_pPref, m_tempPref;
 	void loadDlgInfo(CUserPref *pPref);
+	void updateCustomKeyLabel();
 	
 	void storeDlgInfo(CUserPref *pPref);
 

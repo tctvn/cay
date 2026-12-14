@@ -35,6 +35,7 @@
 #define IDC_CODE_TABLE                  1002
 #define IDC_SW_KEY1                     1004
 #define IDC_SW_KEY2                     1005
+#define IDC_SW_KEY3                     1006
 #define IDC_ABOUT                       1008
 #define IDC_FREE_MARKING                1010
 #define IDC_MAIL_LINK                   1011

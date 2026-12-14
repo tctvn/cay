@@ -1,4 +1,4 @@
-﻿#ifndef _KEYHOOK_H
+#ifndef _KEYHOOK_H
 #define _KEYHOOK_H 1
 #include <windows.h>
 #include "keycons.h"
@@ -84,9 +84,16 @@ void SetSwitchKey(int swKey);
 
 SharedMem *GetSharedMem();
 
+void SetCustomHotkey(bool ctrl, bool shift, bool alt, bool win, DWORD vk);
+void StartCaptureHotkey(HWND hNotifyWnd);
+void StopCaptureHotkey();
+bool IsCapturingHotkey();
+void GetCustomHotkeyName(bool ctrl, bool shift, bool alt, bool win, DWORD vk, wchar_t* outBuf, int maxLen);
+
 #define WM_HOOK_TOOLKIT_SHORTCUT (WM_USER+102)
 #define WM_HOOK_PANEL_SHORTCUT (WM_USER+103)
 #define WM_HOOK_FLY_CONVERT (WM_USER+104)
 #define WM_HOOK_CHANGE_CHARSET (WM_USER+105)
+#define WM_HOOK_CAPTURE_HOTKEY_DONE (WM_USER+110)
 
 #endif

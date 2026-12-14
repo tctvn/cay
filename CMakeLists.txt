@@ -25,6 +25,7 @@ if(WIN32)
     set(PLATFORM_MINIMAL_SOURCES
         src/platform/windows/minimal/main.cpp
         src/platform/windows/minimal/no_crt.cpp
+        src/platform/windows/shared/cay_manifest.rc
     )
     
     set(PLATFORM_SHARED_SOURCES
@@ -71,7 +72,7 @@ if(WIN32)
     target_include_directories(cayy PRIVATE src/core src/platform/windows/shared src/platform/windows/full)
     
     target_compile_options(cayy PRIVATE
-        /W3 /O1 /Os /GS- /EHs-c- /GR- /Gy /MT /utf-8
+        /W3 /O1 /Os /GS /EHs-c- /GR- /Gy /MT /utf-8
         /DUNICODE /D_UNICODE /DWIN32 /D_WINDOWS /DNDEBUG
     )
     
@@ -145,7 +146,7 @@ if(WIN32)
     
     target_link_options(cay-classic PRIVATE
         /SUBSYSTEM:WINDOWS
-        "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'"
+        /MANIFEST:NO
     )
     
     target_link_libraries(cay-classic PRIVATE
@@ -172,7 +173,7 @@ elseif(APPLE)
     set_target_properties(cay PROPERTIES
         MACOSX_BUNDLE_GUI_IDENTIFIER "com.tctvn.cay"
         MACOSX_BUNDLE_BUNDLE_NAME "Cay"
-        MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0.7"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "1.1.0"
         MACOSX_BUNDLE_BUNDLE_VERSION "1"
         MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/macos/Info.plist.in
     )

@@ -1,4 +1,4 @@
-﻿/*------------------------------------------------------------------------------
+/*------------------------------------------------------------------------------
 UniKey - Vietnamese Keyboard for Windows
 Copyright (C) 1998-2002 Pham Kim Long
 Contact: longp@cslab.felk.cvut.cz
@@ -31,7 +31,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #define MAIN_WINDOW_CLASS_NAME _T("UniKey MainWnd")
 
 #ifdef _UNICODE
-	#define VIET_FONT_NAME _T("Arial")
+	#define VIET_FONT_NAME _T("MS Shell Dlg")
 	#define VIET_DLG_FONT_SIZE 8
 	#define VIET_MENU_FONT_SIZE 8
 #else

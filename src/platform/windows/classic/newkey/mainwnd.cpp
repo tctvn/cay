@@ -28,6 +28,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "vnconv.h"
 #include "ukmenu.h"
 #include "about.h"
+#include "Win11Helper.h"
 
 #define WM_MYICON_NOTIFY	(WM_USER+1)
 
@@ -59,6 +60,8 @@ BOOL CMainWnd::initInstance(HINSTANCE hInstance)
 					hInstance);
 	if (!hWnd)
 		return FALSE;
+	CayIME::Win11::DisableEcoQoS();
+	CayIME::Win11::ApplyWindowTheme(hWnd, false);
 	ShowWindow(hWnd, SW_HIDE);
 	UpdateWindow(hWnd);
 
@@ -235,6 +238,7 @@ LRESULT CMainWnd::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 				if (m_configDlg.m_hWnd != NULL) {
 					m_configDlg.updateUI(&UserPref);
 				}
+				UserPref.setValue();
 				UserPref.m_changes = 0;
 			}
 			break;
@@ -244,6 +248,7 @@ LRESULT CMainWnd::WindowProc(UINT uMsg, WPARAM wParam, LPARAM lParam)
 				if (m_configDlg.m_hWnd != NULL) {
 					m_configDlg.updateUI(&UserPref);
 				}
+				UserPref.setValue();
 				UserPref.m_changes = 0;
 			}
 		}
@@ -301,18 +306,6 @@ int WINAPI WinMain(
 		int nCmdShow
 )
 {
-#ifdef _UNICODE
-	OSVERSIONINFO osinfo;
-	osinfo.dwOSVersionInfoSize = sizeof(OSVERSIONINFO);
-	GetVersionEx(&osinfo);
-	if (osinfo.dwMajorVersion < 4 || osinfo.dwPlatformId != VER_PLATFORM_WIN32_NT) {
-		MessageBoxA(NULL, "This version runs only in Windows NT.40/2000/XP only\n"
-						 "You can download UniKey running on all Windows platforms at http://unikey.sourceforge.net", 
-						 "Platform not supported", 
-						 MB_ICONERROR);
-		return -1;
-	}
-#endif
 	MSG msg;
 	//-- Check if a previous instance is loaded
 	AppInstance = hInstance;
@@ -445,8 +438,10 @@ void CMainWnd::updateChanges(const CUserPref &pref)
 		CayUpdateInputMethod(pref.m_inMethod);
 	}
 
-	if (pref.m_changes & PREF_CHANGE_SWITCHKEY)
+	if (pref.m_changes & PREF_CHANGE_SWITCHKEY) {
 		SetSwitchKey(pref.m_switchKey);
+		SetCustomHotkey(pref.m_customCtrl, pref.m_customShift, pref.m_customAlt, pref.m_customWin, pref.m_customVK);
+	}
 
 	if (pref.m_changes & PREF_CHANGE_OPTIONS)
 		SetHookOptions(pref);
